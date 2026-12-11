@@ -14,9 +14,9 @@ Maintainer contact: `jofinantony2004@gmail.com`
 
 ## 2. Step-by-Step `.env.local` Setup (Self-Hosting / Local Dev)
 1. Copy `.env.example` to `.env.local` (or `.env`).
-2. Add your Google Gemini API key from Google AI Studio (`GEMINI_API_KEY`) to `.env.local` (never prefix it with `VITE_` or `NEXT_PUBLIC_`).
+2. Add your Gemini API key (`GEMINI_API_KEY`) to `.env.local` (never prefix it with `VITE_` or `NEXT_PUBLIC_`).
 3. Set `APP_URL` to your production domain (e.g., `https://suraksha-ai.example.com`) for `sitemap.xml`, `robots.txt`, and watermarked WhatsApp warning cards.
-4. For **AI Studio Cloud SQL (PostgreSQL)**: `SQL_HOST`, `SQL_USER`, `SQL_PASSWORD`, and `SQL_DB_NAME` are provisioned automatically.
+4. For **PostgreSQL**: set `SQL_HOST`, `SQL_USER`, `SQL_PASSWORD`, and `SQL_DB_NAME` (when unconfigured, the server uses its built-in local store automatically).
 5. For **Supabase PostgreSQL**: Run `supabase/schema.sql` in the Supabase SQL Editor to create `scam_reports` and `trending_scams` with RLS enabled, then set `NEXT_PUBLIC_SUPABASE_URL`, `NEXT_PUBLIC_SUPABASE_ANON_KEY`, and `SUPABASE_SERVICE_ROLE_KEY`.
 6. Install dependencies and start the app:
    ```bash

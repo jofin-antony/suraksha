@@ -5,7 +5,7 @@ import { scamReports, trendingScams } from './schema.ts';
 
 export { INITIAL_TRENDING_SCAMS };
 
-const INITIAL_DATASET_REPORTS = [
+export const INITIAL_DATASET_REPORTS = [
   {
     maskedText:
       'Dear consumer your KSEB power will be disconnected tonight at 9.30 PM because previous month bill was not updated. Immediately contact officer [PHONE_MASKED] for [CONSUMER_ID_MASKED].',

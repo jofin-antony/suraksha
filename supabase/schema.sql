@@ -1,5 +1,5 @@
 -- Suraksha AI (സുരക്ഷ AI) PostgreSQL / Supabase Reference Schema with RLS Policies
--- Note: In AI Studio runtime, Cloud SQL for PostgreSQL is managed via Drizzle ORM (src/db/schema.ts).
+-- Note: PostgreSQL schema is also defined via Drizzle ORM in src/db/schema.ts.
 -- Use this SQL migration when deploying directly to Supabase PostgreSQL.
 
 CREATE TABLE IF NOT EXISTS public.scam_reports (

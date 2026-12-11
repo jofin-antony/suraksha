@@ -4,11 +4,20 @@ import fs from 'fs';
 import http from 'http';
 import path from 'path';
 import { fileURLToPath } from 'url';
-import { and, desc, eq, ilike, or } from 'drizzle-orm';
 import { createServer as createViteServer } from 'vite';
-import { db } from './src/db/index.ts';
-import { scamReports, trendingScams, users } from './src/db/schema.ts';
-import { ensureSeeded, INITIAL_TRENDING_SCAMS } from './src/db/seed.ts';
+import { INITIAL_TRENDING_SCAMS } from './src/data/trendingScams.ts';
+import {
+  ensureStoreReady,
+  getTrendingScamBySlug,
+  getTrendingScams,
+  getTrendingSlugs,
+  getUserGuardian,
+  insertScamReport,
+  queryDatasetReports,
+  queryUserScans,
+  saveUserGuardian,
+  upsertUser,
+} from './src/db/store.ts';
 import {
   analyzeAudioWithGemini,
   analyzeMessageWithGemini,
@@ -94,7 +103,7 @@ async function startServer() {
     const instantPreCheck = runInstantPreCheck(rawMessage);
 
     try {
-      await ensureSeeded();
+      await ensureStoreReady();
 
       const aiResult = await analyzeMessageWithGemini(piiResult.maskedText);
 
@@ -112,37 +121,24 @@ async function startServer() {
 
       const userUid = req.user?.uid ?? null;
       if (req.user) {
-        await db
-          .insert(users)
-          .values({
-            uid: req.user.uid,
-            email: req.user.email ?? '',
-          })
-          .onConflictDoUpdate({
-            target: users.uid,
-            set: { email: req.user.email ?? '' },
-          });
+        await upsertUser(req.user.uid, req.user.email ?? '');
       }
 
       let savedReportId: number | null = null;
       if (saveToDataset) {
-        const inserted = await db
-          .insert(scamReports)
-          .values({
-            maskedText: piiResult.maskedText,
-            languageTag: aiResult.languageTag,
-            verdict: finalVerdict,
-            riskScore: finalScore,
-            category: aiResult.category,
-            redFlags: mergedRedFlags,
-            malayalamExplanation: aiResult.malayalamExplanation,
-            englishSummary: aiResult.englishSummary,
-            piiMaskedCount: piiResult.maskedCount,
-            sourceType,
-            userUid,
-          })
-          .returning({ id: scamReports.id });
-        savedReportId = inserted[0]?.id ?? null;
+        savedReportId = await insertScamReport({
+          maskedText: piiResult.maskedText,
+          languageTag: aiResult.languageTag,
+          verdict: finalVerdict,
+          riskScore: finalScore,
+          category: aiResult.category,
+          redFlags: mergedRedFlags,
+          malayalamExplanation: aiResult.malayalamExplanation,
+          englishSummary: aiResult.englishSummary,
+          piiMaskedCount: piiResult.maskedCount,
+          sourceType,
+          userUid,
+        });
       }
 
       res.json({
@@ -221,7 +217,7 @@ async function startServer() {
     }
 
     try {
-      await ensureSeeded();
+      await ensureStoreReady();
 
       const aiResult = await analyzeScreenshotWithGemini(imageBase64, mimeType);
       const cleanExtracted = sanitizeUserText(
@@ -252,37 +248,24 @@ async function startServer() {
 
       const userUid = req.user?.uid ?? null;
       if (req.user) {
-        await db
-          .insert(users)
-          .values({
-            uid: req.user.uid,
-            email: req.user.email ?? '',
-          })
-          .onConflictDoUpdate({
-            target: users.uid,
-            set: { email: req.user.email ?? '' },
-          });
+        await upsertUser(req.user.uid, req.user.email ?? '');
       }
 
       let savedReportId: number | null = null;
       if (saveToDataset) {
-        const inserted = await db
-          .insert(scamReports)
-          .values({
-            maskedText: piiResult.maskedText,
-            languageTag: aiResult.languageTag,
-            verdict: finalVerdict,
-            riskScore: finalScore,
-            category: aiResult.category,
-            redFlags: mergedRedFlags,
-            malayalamExplanation: aiResult.malayalamExplanation,
-            englishSummary: aiResult.englishSummary,
-            piiMaskedCount: piiResult.maskedCount,
-            sourceType: 'ocr',
-            userUid,
-          })
-          .returning({ id: scamReports.id });
-        savedReportId = inserted[0]?.id ?? null;
+        savedReportId = await insertScamReport({
+          maskedText: piiResult.maskedText,
+          languageTag: aiResult.languageTag,
+          verdict: finalVerdict,
+          riskScore: finalScore,
+          category: aiResult.category,
+          redFlags: mergedRedFlags,
+          malayalamExplanation: aiResult.malayalamExplanation,
+          englishSummary: aiResult.englishSummary,
+          piiMaskedCount: piiResult.maskedCount,
+          sourceType: 'ocr',
+          userUid,
+        });
       }
 
       res.json({
@@ -356,7 +339,7 @@ async function startServer() {
     }
 
     try {
-      await ensureSeeded();
+      await ensureStoreReady();
 
       const aiResult = await analyzeAudioWithGemini(audioBase64, baseMime);
       const cleanTranscript = sanitizeUserText(
@@ -386,37 +369,24 @@ async function startServer() {
 
       const userUid = req.user?.uid ?? null;
       if (req.user) {
-        await db
-          .insert(users)
-          .values({
-            uid: req.user.uid,
-            email: req.user.email ?? '',
-          })
-          .onConflictDoUpdate({
-            target: users.uid,
-            set: { email: req.user.email ?? '' },
-          });
+        await upsertUser(req.user.uid, req.user.email ?? '');
       }
 
       let savedReportId: number | null = null;
       if (saveToDataset) {
-        const inserted = await db
-          .insert(scamReports)
-          .values({
-            maskedText: piiResult.maskedText,
-            languageTag: aiResult.languageTag,
-            verdict: finalVerdict,
-            riskScore: finalScore,
-            category: aiResult.category,
-            redFlags: mergedRedFlags,
-            malayalamExplanation: aiResult.malayalamExplanation,
-            englishSummary: aiResult.englishSummary,
-            piiMaskedCount: piiResult.maskedCount,
-            sourceType: 'voice',
-            userUid,
-          })
-          .returning({ id: scamReports.id });
-        savedReportId = inserted[0]?.id ?? null;
+        savedReportId = await insertScamReport({
+          maskedText: piiResult.maskedText,
+          languageTag: aiResult.languageTag,
+          verdict: finalVerdict,
+          riskScore: finalScore,
+          category: aiResult.category,
+          redFlags: mergedRedFlags,
+          malayalamExplanation: aiResult.malayalamExplanation,
+          englishSummary: aiResult.englishSummary,
+          piiMaskedCount: piiResult.maskedCount,
+          sourceType: 'voice',
+          userUid,
+        });
       }
 
       res.json({
@@ -480,27 +450,10 @@ async function startServer() {
   // 1c. Authenticated Family Guardian Cloud Backup (Optional Sign-In)
   app.get('/api/guardian', requireAuth, async (req: AuthRequest, res) => {
     try {
+      await ensureStoreReady();
       const uid = req.user!.uid;
-      const rows = await db
-        .select({
-          guardianName: users.guardianName,
-          guardianPhone: users.guardianPhone,
-        })
-        .from(users)
-        .where(eq(users.uid, uid))
-        .limit(1);
-
-      const row = rows[0];
-      if (!row?.guardianName || !row?.guardianPhone) {
-        res.json({ guardian: null });
-        return;
-      }
-      res.json({
-        guardian: {
-          name: row.guardianName,
-          phone: row.guardianPhone,
-        },
-      });
+      const guardian = await getUserGuardian(uid);
+      res.json({ guardian });
     } catch (error) {
       console.warn('Failed to fetch guardian:', error instanceof Error ? error.message : String(error));
       res.status(500).json({ error: 'Unable to load saved guardian contact.' });
@@ -509,19 +462,14 @@ async function startServer() {
 
   app.put('/api/guardian', requireAuth, async (req: AuthRequest, res) => {
     try {
+      await ensureStoreReady();
       const uid = req.user!.uid;
       const email = req.user!.email ?? '';
       const rawName = typeof req.body?.name === 'string' ? sanitizeUserText(req.body.name).slice(0, 40) : '';
       const rawPhone = typeof req.body?.phone === 'string' ? req.body.phone.replace(/\D/g, '').slice(0, 15) : '';
 
       if (!rawName && !rawPhone) {
-        await db
-          .insert(users)
-          .values({ uid, email, guardianName: null, guardianPhone: null })
-          .onConflictDoUpdate({
-            target: users.uid,
-            set: { email, guardianName: null, guardianPhone: null },
-          });
+        await saveUserGuardian(uid, email, null);
         res.json({ guardian: null });
         return;
       }
@@ -531,15 +479,10 @@ async function startServer() {
         return;
       }
 
-      await db
-        .insert(users)
-        .values({ uid, email, guardianName: rawName, guardianPhone: rawPhone })
-        .onConflictDoUpdate({
-          target: users.uid,
-          set: { email, guardianName: rawName, guardianPhone: rawPhone },
-        });
+      const guardian = { name: rawName, phone: rawPhone };
+      await saveUserGuardian(uid, email, guardian);
 
-      res.json({ guardian: { name: rawName, phone: rawPhone } });
+      res.json({ guardian });
     } catch (error) {
       console.warn('Failed to save guardian:', error instanceof Error ? error.message : String(error));
       res.status(500).json({ error: 'Unable to save guardian contact.' });
@@ -549,7 +492,7 @@ async function startServer() {
   // 2. Public Anonymized Dataset Explorer Endpoint
   app.get('/api/dataset', async (req, res) => {
     try {
-      await ensureSeeded();
+      await ensureStoreReady();
       const q =
         typeof req.query['q'] === 'string'
           ? sanitizeUserText(req.query['q']).slice(0, 100)
@@ -565,47 +508,13 @@ async function startServer() {
       const allowedVerdicts = new Set(['SCAM', 'SUSPICIOUS', 'SAFE']);
       const allowedLanguages = new Set(['Manglish', 'Malayalam', 'Code-Mixed', 'English']);
 
-      const conditions = [];
-      if (category && category !== 'ALL' && category.length <= 40) {
-        conditions.push(eq(scamReports.category, category));
-      }
-      if (language && language !== 'ALL' && allowedLanguages.has(language)) {
-        conditions.push(eq(scamReports.languageTag, language));
-      }
-      if (verdict && verdict !== 'ALL' && allowedVerdicts.has(verdict)) {
-        conditions.push(eq(scamReports.verdict, verdict));
-      }
-      if (q) {
-        const pattern = `%${q}%`;
-        conditions.push(
-          or(
-            ilike(scamReports.maskedText, pattern),
-            ilike(scamReports.category, pattern),
-            ilike(scamReports.malayalamExplanation, pattern),
-            ilike(scamReports.englishSummary, pattern),
-          ),
-        );
-      }
-
-      const rows = await db
-        .select({
-          id: scamReports.id,
-          maskedText: scamReports.maskedText,
-          languageTag: scamReports.languageTag,
-          verdict: scamReports.verdict,
-          riskScore: scamReports.riskScore,
-          category: scamReports.category,
-          redFlags: scamReports.redFlags,
-          malayalamExplanation: scamReports.malayalamExplanation,
-          englishSummary: scamReports.englishSummary,
-          piiMaskedCount: scamReports.piiMaskedCount,
-          sourceType: scamReports.sourceType,
-          createdAt: scamReports.createdAt,
-        })
-        .from(scamReports)
-        .where(conditions.length > 0 ? and(...conditions) : undefined)
-        .orderBy(desc(scamReports.createdAt))
-        .limit(limit);
+      const rows = await queryDatasetReports({
+        q: q || undefined,
+        category: category && category !== 'ALL' && category.length <= 40 ? category : undefined,
+        language: language && language !== 'ALL' && allowedLanguages.has(language) ? language : undefined,
+        verdict: verdict && verdict !== 'ALL' && allowedVerdicts.has(verdict) ? verdict : undefined,
+        limit,
+      });
 
       res.json({ reports: rows });
     } catch (error) {
@@ -617,27 +526,9 @@ async function startServer() {
   // 3. Authenticated Personal Scan History (Optional Sign-In)
   app.get('/api/my-scans', requireAuth, async (req: AuthRequest, res) => {
     try {
-      await ensureSeeded();
+      await ensureStoreReady();
       const uid = req.user!.uid;
-      const rows = await db
-        .select({
-          id: scamReports.id,
-          maskedText: scamReports.maskedText,
-          languageTag: scamReports.languageTag,
-          verdict: scamReports.verdict,
-          riskScore: scamReports.riskScore,
-          category: scamReports.category,
-          redFlags: scamReports.redFlags,
-          malayalamExplanation: scamReports.malayalamExplanation,
-          englishSummary: scamReports.englishSummary,
-          piiMaskedCount: scamReports.piiMaskedCount,
-          sourceType: scamReports.sourceType,
-          createdAt: scamReports.createdAt,
-        })
-        .from(scamReports)
-        .where(eq(scamReports.userUid, uid))
-        .orderBy(desc(scamReports.createdAt))
-        .limit(50);
+      const rows = await queryUserScans(uid, 50);
 
       res.json({ reports: rows });
     } catch (error) {
@@ -649,11 +540,8 @@ async function startServer() {
   // 4. Trending Scam Advisories (for /scam/[slug] programmatic SEO pages)
   app.get('/api/trending', async (_req, res) => {
     try {
-      await ensureSeeded();
-      const rows = await db
-        .select()
-        .from(trendingScams)
-        .orderBy(desc(trendingScams.reportCount));
+      await ensureStoreReady();
+      const rows = await getTrendingScams();
       res.set('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
       res.json({ scams: rows });
     } catch (error) {
@@ -664,20 +552,16 @@ async function startServer() {
 
   app.get('/api/trending/:slug', async (req, res) => {
     try {
-      await ensureSeeded();
+      await ensureStoreReady();
       const slug = req.params.slug;
-      const rows = await db
-        .select()
-        .from(trendingScams)
-        .where(eq(trendingScams.slug, slug))
-        .limit(1);
+      const scam = await getTrendingScamBySlug(slug);
 
-      if (rows.length === 0) {
+      if (!scam) {
         res.status(404).json({ error: 'Scam advisory not found.' });
         return;
       }
       res.set('Cache-Control', 'public, max-age=60, stale-while-revalidate=300');
-      res.json({ scam: rows[0] });
+      res.json({ scam });
     } catch (error) {
       console.error('Failed to load scam advisory:', error);
       res.status(500).json({ error: 'Database query failed. Please try again later.' });
@@ -702,10 +586,8 @@ async function startServer() {
     }));
 
     try {
-      await ensureSeeded();
-      const dbSlugs = await db
-        .select({ slug: trendingScams.slug, updatedAt: trendingScams.updatedAt })
-        .from(trendingScams);
+      await ensureStoreReady();
+      const dbSlugs = await getTrendingSlugs();
       if (dbSlugs.length > 0) {
         slugs = dbSlugs.map((r) => ({
           slug: r.slug,
@@ -713,7 +595,7 @@ async function startServer() {
         }));
       }
     } catch {
-      // Fallback to static advisory list if DB unavailable during crawl
+      // Fallback to static advisory list if store unavailable during crawl
     }
 
     const staticUrls = ['/', '/guide'];
@@ -822,26 +704,22 @@ ${urlsXml}
     const slug = match[1];
     let scam = INITIAL_TRENDING_SCAMS.find((s) => s.slug === slug);
     try {
-      await ensureSeeded();
-      const rows = await db
-        .select()
-        .from(trendingScams)
-        .where(eq(trendingScams.slug, slug))
-        .limit(1);
-      if (rows[0]) {
+      await ensureStoreReady();
+      const row = await getTrendingScamBySlug(slug);
+      if (row) {
         scam = {
-          slug: rows[0].slug,
-          titleEn: rows[0].titleEn,
-          titleMl: rows[0].titleMl,
-          category: rows[0].category,
-          severity: rows[0].severity as 'CRITICAL' | 'HIGH' | 'MODERATE',
-          summaryEn: rows[0].summaryEn,
-          summaryMl: rows[0].summaryMl,
-          sampleMessage: rows[0].sampleMessage,
-          safetyStepsMl: rows[0].safetyStepsMl,
-          safetyStepsEn: rows[0].safetyStepsEn,
-          faqItems: rows[0].faqItems,
-          reportCount: rows[0].reportCount,
+          slug: row.slug,
+          titleEn: row.titleEn,
+          titleMl: row.titleMl,
+          category: row.category,
+          severity: row.severity as 'CRITICAL' | 'HIGH' | 'MODERATE',
+          summaryEn: row.summaryEn,
+          summaryMl: row.summaryMl,
+          sampleMessage: row.sampleMessage,
+          safetyStepsMl: row.safetyStepsMl,
+          safetyStepsEn: row.safetyStepsEn,
+          faqItems: row.faqItems,
+          reportCount: row.reportCount,
         };
       }
     } catch {
