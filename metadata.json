@@ -1,0 +1,10 @@
+{
+  "name": "Suraksha AI (സുരക്ഷ AI)",
+  "description": "Kerala's Manglish & Malayalam scam message, fake challan, and digital arrest detector with an anonymized crowdsourced dataset.",
+  "requestFramePermissions": [
+    "microphone"
+  ],
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
+}
